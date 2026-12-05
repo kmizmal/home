@@ -121,24 +121,5 @@ export const checkDays = () => {
   }
 };
 
-// 建站日期统计
-export const siteDateStatistics = (startDate) => {
-  const currentDate = new Date();
-  let years = currentDate.getFullYear() - startDate.getFullYear();
-  let months = currentDate.getMonth() - startDate.getMonth();
-  let days = currentDate.getDate() - startDate.getDate();
-
-  // 如果天数或月份为负数，则调整天数和月份
-  if (days < 0) {
-    months--;
-    const lastMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 0);
-    days += lastMonth.getDate();
-  }
-
-  if (months < 0) {
-    years--;
-    months += 12;
-  }
-
-  return `本站已经苟活了 ${years} 年 ${months} 月 ${days} 天`;
-};
+// 建站日期统计（实现见 dateStats.js，按北京时区本地日历计算）
+export { siteDateStatistics } from "./dateStats.js";

@@ -6,11 +6,15 @@
         v-for="item in socialLinks"
         :key="item.name"
         :href="item.url"
+        :aria-label="item.name"
         target="_blank"
+        rel="noopener noreferrer"
         @mouseenter="socialTip = item.tip"
         @mouseleave="socialTip = '通过这里联系我吧'"
+        @focus="socialTip = item.tip"
+        @blur="socialTip = '通过这里联系我吧'"
       >
-        <img class="icon" :src="item.icon" height="24" />
+        <img class="icon" :src="item.icon" height="24" alt="" />
       </a>
     </div>
     <span class="tip">{{ socialTip }}</span>

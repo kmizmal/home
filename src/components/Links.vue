@@ -24,16 +24,20 @@
       <SwiperSlide v-for="site in siteLinksList" :key="site">
         <el-row class="link-all" :gutter="20">
           <el-col v-for="(item, index) in site" :span="8" :key="item">
-            <div
+            <a
               class="item cards"
+              :href="isFriendPanel(item) ? '#friend-links' : item.link"
+              :target="isFriendPanel(item) ? undefined : '_blank'"
+              :rel="isFriendPanel(item) ? undefined : 'noopener noreferrer'"
+              :role="isFriendPanel(item) ? 'button' : undefined"
               :style="index < 3 ? 'margin-bottom: 20px' : null"
-              @click="jumpLink(item)"
+              @click="onItemClick(item, $event)"
             >
               <Icon size="26">
                 <component :is="siteIcon[item.icon]" />
               </Icon>
               <span class="name text-hidden">{{ item.name }}</span>
-            </div>
+            </a>
           </el-col>
         </el-row>
       </SwiperSlide>
@@ -77,38 +81,22 @@ const siteIcon = {
   AddressCardRegular
 };
 
-// 链接跳转
-const jumpLink = (data) => {
-  const panelConfig = {
-    友链: showFriendCard,
-  };
+// 链接跳转：普通链接交给 <a> 原生行为（新标签页 + 键盘可达），友链改为按钮语义
+const isFriendPanel = (item) => item?.name === "友链";
 
-  const exclusiveToggle = (currentPanel) => {
-    const isOpening = !panelConfig[currentPanel].value;
-
-    // 强制状态重置
-    Object.entries(panelConfig).forEach(([name, ref]) => {
-      ref.value = name === currentPanel ? isOpening : false;
-    });
-
-    // 音乐特殊逻辑保持独立
-    if (currentPanel === "音乐" && isOpening) {
-      if (store.musicClick && typeof $openList === "function") $openList();
-    }
-  };
-
-  switch (data.name) {
-    case "音乐":
-    case "友链":
-      exclusiveToggle(data.name);
-      break;
-
-    default:
-      // 强制关闭所有面板
-      Object.values(panelConfig).forEach((ref) => (ref.value = false));
-      data?.link && window.open(data.link, "_blank");
-      break;
+const toggleFriendCard = () => {
+  const isOpening = !showFriendCard.value;
+  showFriendCard.value = isOpening;
+  // 打开友链面板时收起音乐列表，避免两个面板叠在一起
+  if (isOpening && store.musicClick && typeof window.$openList === "function") {
+    window.$openList();
   }
+};
+
+const onItemClick = (item, event) => {
+  if (!isFriendPanel(item)) return;
+  event.preventDefault();
+  toggleFriendCard();
 };
 
 // onMounted(() => {

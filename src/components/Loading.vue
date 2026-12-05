@@ -32,6 +32,8 @@ const siteName = import.meta.env.VITE_SITE_NAME;
   height: 100%;
   z-index: 999;
   overflow: hidden;
+  // 纯装饰层，永远不拦截主界面交互
+  pointer-events: none;
   .loader {
     width: 100%;
     height: 100%;

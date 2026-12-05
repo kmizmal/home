@@ -82,9 +82,9 @@ export default ({ mode }) =>
               type: "image/png",
             },
             {
-              src: "/images/icon/512.ico",
+              src: "/images/icon/512.png",
               sizes: "512x512",
-              type: "image/x-icon",
+              type: "image/png",
             },
           ],
         },
@@ -103,7 +103,7 @@ export default ({ mode }) =>
       alias: [
         {
           find: "@",
-          replacement: resolve(__dirname, "src"),
+          replacement: resolve(import.meta.dirname, 'src'),
         },
       ],
     },
@@ -111,7 +111,7 @@ export default ({ mode }) =>
       preprocessorOptions: {
         scss: {
           api: 'modern',
-          additionalData: `@use "./src/style/global.scss" as *;`,
+          additionalData: `@use "@/style/global.scss" as *;`,
           silenceDeprecations: ["legacy-js-api"],
         },
       },

@@ -1,0 +1,9 @@
+# 统一按 LF 入库；Windows 检出差异不再污染 diff
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary

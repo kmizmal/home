@@ -33,6 +33,8 @@
 - [x] 移动端适配
 - [] [sakana-widget](https://github.com/dsrkafuu/sakana-widget)
 
+> sakana 装饰角色可通过 `VITE_SAKANA_WIDGET_IMG`（图片 URL）自定义；角色注册或挂载失败时自动回退默认角色，不影响主界面。
+
 ### ⚙️ 自动部署
 
 如果遇到构建环境或者打包过程出现错误，则可以采用 `Github Actions` 来进行自动构建
@@ -49,24 +51,28 @@
 
 - **安装** [node.js](https://nodejs.org/zh-cn/) **环境**
 
-  > node > 16.16.0  
-  > npm > 8.15.0
+  > node >= 20.19.0 (推荐 22 LTS)  
+  > pnpm >= 10（本项目使用 `pnpm-lock.yaml`，请勿混用 npm 安装）
 
 - 然后以 **管理员权限** 运行 `cmd` 终端，并 `cd` 到 项目根目录
 - 在 `终端` 中输入：
 
 ```bash
 # 安装 pnpm
-npm install -g pnpm
+npm install -g pnpm@10
 
-# 安装依赖
-pnpm install
+# 安装依赖（严格按锁文件安装）
+pnpm install --frozen-lockfile
 
 # 预览
 pnpm dev
 
 # 构建
 pnpm build
+
+# 单元测试与 Vue 单文件组件语法校验
+pnpm test
+pnpm verify:sfc
 ```
 
 > 构建完成后，静态资源会在 **`dist` 目录** 中生成，可将 **`dist` 文件夹下的文件**上传至服务器，也可使用 `Vercel` 等托管平台一键导入并自动部署
@@ -143,6 +149,11 @@ const siteIcon = {
 
 - 前往 [高德开放平台控制台](https://console.amap.com/dev/index) 创建一个 `Web 服务` 类型的 `Key`，并将 `Key` 填入 `.env` 中的 `VITE_WEATHER_KEY` 中
 
+> ⚠️ `VITE_` 前缀的变量会被打包进浏览器端 JavaScript，任何访问者都能看到。
+> 若该 `Key` 已在公开站点使用，请在高德控制台为其配置白名单/调用上限，或者改用自建代理：
+> 设置 `VITE_WEATHER_PROXY` 指向一个返回 `{ "city": "城市", "weather": { "weather": "晴", "temperature": "26", "winddirection": "南", "windpower": "3" } }` 的接口，
+> 配置后前端不再直接请求高德、也不再使用 `VITE_WEATHER_KEY`。
+
 也可自行更换其他方式
 
 ### 音乐
@@ -162,6 +173,10 @@ VITE_SONG_TYPE = "playlist"
 # 播放 ID
 VITE_SONG_ID = "7452421335"
 ```
+
+> 播放器现在只接受**纯 JSON** 歌单接口（返回 `[{ "name", "artist", "url", "cover", "lrc" }]`），
+> 不再通过 `fetch-jsonp` 注入远程脚本。若你的接口返回 `callback(...)` 包裹的 JSONP，
+> 请改用返回 JSON 的 Meting 部署；含 `@` 前缀或非 `http(s)` 的歌曲地址会被直接丢弃。
 
 ### 字体
 

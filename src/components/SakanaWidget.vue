@@ -10,18 +10,32 @@ import SakanaWidget from "sakana-widget";
 const widgetTarget = ref(null);
 let widgetInstance = null;
 
-const zmal = SakanaWidget.getCharacter('chisato');
-zmal.image = `https://img.zmal.top/20250406/avatar.png`;
-SakanaWidget.registerCharacter('zmal', zmal);
+// 自定义角色图必须是普通字符串（sakana-widget 会对角色做 structuredClone）
+const setupCharacter = () => {
+  const character = SakanaWidget.getCharacter("chisato");
+  const image = import.meta.env.VITE_SAKANA_WIDGET_IMG;
+  if (image) character.image = image;
+  try {
+    SakanaWidget.registerCharacter("zmal", character);
+    return "zmal";
+  } catch (error) {
+    console.warn("自定义 Sakana 角色注册失败，回退默认角色", error);
+    return "chisato";
+  }
+};
+const characterId = setupCharacter();
 
 const mountWidget = () => {
   if (!widgetTarget.value) return;
-  widgetInstance = new SakanaWidget({
-    character: "zmal",
-    autoFit: true
-  })
-  // .setState({r: 100 })
-  .mount(widgetTarget.value);
+  try {
+    widgetInstance = new SakanaWidget({
+      character: characterId,
+      autoFit: true,
+    }).mount(widgetTarget.value);
+  } catch (error) {
+    console.warn("Sakana 挂载失败，已跳过该装饰组件", error);
+    widgetInstance = null;
+  }
 };
 
 onMounted(() => {

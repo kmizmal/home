@@ -1,8 +1,8 @@
 <template>
-  <div class="weather" v-if="weatherData.adCode.city && weatherData.weather.weather">
+  <div class="weather" v-if="hasWeather">
     <span>{{ weatherData.adCode.city }}&nbsp;</span>
     <span>{{ weatherData.weather.weather }}&nbsp;</span>
-    <span>{{ weatherData.weather.temperature }}℃</span>
+    <span v-if="temperatureText">{{ temperatureText }}</span>
     <span class="sm-hidden">
       &nbsp;{{
         weatherData.weather.winddirection?.endsWith("风")
@@ -18,11 +18,13 @@
 </template>
 
 <script setup>
-import { getAdcode, getWeather, getOtherWeather } from "@/api";
+import { getAdcode, getWeather, getOtherWeather, getProxyWeather } from "@/api";
 import { Error } from "@icon-park/vue-next";
+import { formatTemperature, pickAmapAdcode, pickAmapLive, pickOtherWeather } from "@/utils/weather.js";
 
-// 高德开发者 Key
+// 高德开发者 Key；配置 VITE_WEATHER_PROXY 时整条链路走自建代理，避免私密 Key 进入前端包
 const mainKey = import.meta.env.VITE_WEATHER_KEY;
+const proxyEndpoint = import.meta.env.VITE_WEATHER_PROXY;
 
 // 天气数据
 const weatherData = reactive({
@@ -32,65 +34,57 @@ const weatherData = reactive({
   },
   weather: {
     weather: null, // 天气现象
-    temperature: null, // 实时气温
-    winddirection: null, // 风向描述
-    windpower: null, // 风力级别
+    temperature: "", // 实时气温
+    winddirection: "", // 风向描述
+    windpower: "", // 风力级别
   },
 });
 
-// 取出天气平均值
-const getTemperature = (min, max) => {
-  try {
-    // 计算平均值并四舍五入
-    const average = (Number(min) + Number(max)) / 2;
-    return Math.round(average);
-  } catch (error) {
-    console.error("计算温度出现错误：", error);
-    return "NaN";
-  }
+const hasWeather = computed(() => Boolean(weatherData.adCode.city && weatherData.weather.weather));
+const temperatureText = computed(() => {
+  const text = formatTemperature(weatherData.weather.temperature);
+  return text ? `${text}℃` : "";
+});
+
+// 自建代理返回 { city, weather }
+const applyProxyWeather = (payload) => {
+  const weather = payload?.weather;
+  if (!payload?.city || !weather?.weather) throw new Error("天气代理数据格式异常");
+  weatherData.adCode = { city: String(payload.city), adcode: null };
+  weatherData.weather = {
+    weather: String(weather.weather),
+    temperature: formatTemperature(weather.temperature),
+    winddirection: weather.winddirection ?? "",
+    windpower: weather.windpower ?? "",
+  };
 };
 
 // 获取天气数据
 const getWeatherData = async () => {
   try {
-    // 获取地理位置信息
-    if (!mainKey) {
-      console.log("未配置，使用备用天气接口");
-      const result = await getOtherWeather();
-      console.log(result);
-      const data = result.result;
-      weatherData.adCode = {
-        city: data.city.City || "未知地区",
-        // adcode: data.city.cityId,
-      };
-      weatherData.weather = {
-        weather: data.condition.day_weather,
-        temperature: getTemperature(data.condition.min_degree, data.condition.max_degree),
-        winddirection: data.condition.day_wind_direction,
-        windpower: data.condition.day_wind_power,
-      };
-    } else {
-      // 获取 Adcode
-      const adCode = await getAdcode(mainKey);
-      console.log(adCode);
-      if (adCode.infocode !== "10000") {
-        throw "地区查询失败";
-      }
-      weatherData.adCode = {
-        city: adCode.city,
-        adcode: adCode.adcode,
-      };
-      // 获取天气信息
-      const result = await getWeather(mainKey, weatherData.adCode.adcode);
-      weatherData.weather = {
-        weather: result.lives[0].weather,
-        temperature: result.lives[0].temperature,
-        winddirection: result.lives[0].winddirection,
-        windpower: result.lives[0].windpower,
-      };
+    // 有代理优先走代理，私密 Key 不再出现在浏览器请求中
+    if (proxyEndpoint) {
+      applyProxyWeather(await getProxyWeather(proxyEndpoint));
+      return;
     }
+    if (!mainKey) {
+      console.log("未配置高德 Key，使用备用天气接口");
+      const parsed = pickOtherWeather(await getOtherWeather());
+      if (!parsed) throw new Error("备用天气数据格式异常");
+      weatherData.adCode = { city: parsed.city, adcode: null };
+      weatherData.weather = parsed.weather;
+      return;
+    }
+    // 获取 Adcode
+    const adCode = pickAmapAdcode(await getAdcode(mainKey));
+    if (!adCode) throw new Error("地区查询失败");
+    weatherData.adCode = { city: adCode.city, adcode: adCode.adcode };
+    // 获取天气信息
+    const live = pickAmapLive(await getWeather(mainKey, adCode.adcode));
+    if (!live) throw new Error("天气数据格式异常");
+    weatherData.weather = live;
   } catch (error) {
-    console.error("天气信息获取失败:" + error);
+    console.error("天气信息获取失败", error);
     onError("天气信息获取失败");
   }
 };

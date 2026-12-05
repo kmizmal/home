@@ -19,7 +19,7 @@
         <el-progress :text-inside="true" :stroke-width="20" :percentage="parseFloat(item.percentage)" />
       </div>
       <!-- 建站日期 -->
-      <div v-if="store.siteStartShow" class="capsule-item start">
+      <div v-if="store.siteStartShow && startDateText" class="capsule-item start">
         <div class="item-title">{{ startDateText }}</div>
       </div>
     </div>
@@ -34,15 +34,19 @@ const store = mainStore();
 
 // 进度条数据
 const timeData = ref(getTimeCapsule());
-const startDate = ref(import.meta.env.VITE_SITE_START);
-const startDateText = ref(null);
+// 建站日期：非法或未来日期由 siteDateStatistics 返回空串，不渲染该条目
+const startDate = import.meta.env.VITE_SITE_START;
+const startDateText = ref(siteDateStatistics(startDate));
 const timeInterval = ref(null);
 
+const refresh = () => {
+  timeData.value = getTimeCapsule();
+  startDateText.value = siteDateStatistics(startDate);
+};
+
 onMounted(() => {
-  timeInterval.value = setInterval(() => {
-    timeData.value = getTimeCapsule();
-    if (startDate.value) startDateText.value = siteDateStatistics(new Date(startDate.value));
-  }, 1000);
+  refresh();
+  timeInterval.value = setInterval(refresh, 1000);
 });
 
 onBeforeUnmount(() => {

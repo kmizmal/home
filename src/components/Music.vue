@@ -80,12 +80,13 @@ import {
   VolumeNotice,
 } from "@icon-park/vue-next";
 import Player from "@/components/Player.vue";
+import { resolveVolume } from "@/utils/volume.js";
 import { mainStore } from "@/store";
 const store = mainStore();
 
-// 音量条数据
+// 音量条数据：0 是有效音量，只有缺失或非法值才回退默认值
 const volumeShow = ref(false);
-const volumeNum = ref(store.musicVolume ? store.musicVolume : 0.7);
+const volumeNum = ref(resolveVolume(store.musicVolume));
 
 // 播放列表数据
 const musicListShow = ref(false);
@@ -96,8 +97,12 @@ const playerData = reactive({
   id: import.meta.env.VITE_SONG_ID,
 });
 
+// 播放器是否可用（真实实例 + 歌单就绪）
+const playerReady = () => Boolean(playerRef.value?.isReady?.());
+
 // 开启播放列表
 const openMusicList = () => {
+  if (!playerReady()) return;
   musicListShow.value = true;
   playerRef.value.toggleList();
 };
@@ -105,31 +110,44 @@ const openMusicList = () => {
 // 关闭播放列表
 const closeMusicList = () => {
   musicListShow.value = false;
+  if (!playerReady()) return;
   playerRef.value.toggleList();
 };
 
 // 音乐播放暂停
 const changePlayState = () => {
+  if (!playerReady()) return;
   playerRef.value.playToggle();
 };
 
 // 音乐上下曲
 const changeMusicIndex = (type) => {
+  if (!playerReady()) return;
   playerRef.value.changeSong(type);
 };
 
+// 空格键：跳过输入类控件与长按重复，卸载时移除监听
+const onKeydown = (event) => {
+  if (event.code !== "Space" || event.repeat) return;
+  if (!playerReady()) return;
+  const target = event.target;
+  const tagName = target?.tagName?.toLowerCase?.() ?? "";
+  if (target?.isContentEditable || ["input", "textarea", "select", "button"].includes(tagName)) {
+    return;
+  }
+  event.preventDefault();
+  changePlayState();
+};
+
 onMounted(() => {
-  // 空格键事件
-  window.addEventListener("keydown", (e) => {
-    if (!store.musicIsOk) {
-      return;
-    }
-    if (e.code == "Space") {
-      changePlayState();
-    }
-  });
-  // 挂载方法至 window
+  window.addEventListener("keydown", onKeydown);
+  // 挂载方法至 window（供外部链接调用）
   window.$openList = openMusicList;
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onKeydown);
+  if (window.$openList === openMusicList) delete window.$openList;
 });
 
 // 监听音量变化
@@ -137,7 +155,7 @@ watch(
   () => volumeNum.value,
   (value) => {
     store.musicVolume = value;
-    playerRef.value.changeVolume(store.musicVolume);
+    if (playerReady()) playerRef.value.changeVolume(value);
   },
 );
 </script>

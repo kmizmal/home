@@ -13,13 +13,18 @@
     :mousewheel="true"
   >
     <SwiperSlide v-for="(friend, index) in friends" :key="index">
-      <div class="friend-card card" @click="openLink(friend.link)">
-        <img :src="friend.avatar" alt="Avatar" class="avatar" />
+      <a
+        class="friend-card card"
+        :href="friend.link || undefined"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <img :src="friend.avatar" alt="" class="avatar" />
         <div class="info">
           <h3>{{ friend.name }}</h3>
           <p class="description">{{ friend.description }}</p>
         </div>
-      </div>
+      </a>
     </SwiperSlide>
   </Swiper>
   <div class="swiper-pagination"></div>
@@ -35,13 +40,6 @@ import { Pagination, Mousewheel } from "swiper/modules";
 // 假设链接数据结构如下
 import friends from "@/assets/friendLinks.json";
 
-function openLink(link) {
-  if (link) {
-    window.open(link, "_blank");
-  } else {
-    console.warn("链接不存在");
-  }
-}
 const emit = defineEmits(["closefriend"]);
 </script>
 <style lang="scss" scoped>

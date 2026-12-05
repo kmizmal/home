@@ -1,4 +1,5 @@
 import { defineStore } from "pinia";
+import { PERSIST_PICK } from "./persist.js";
 
 export const mainStore = defineStore("main", {
   state: () => {
@@ -9,7 +10,7 @@ export const mainStore = defineStore("main", {
       siteStartShow: true, // 建站日期显示
       musicClick: false, // 音乐链接是否跳转
       musicIsOk: false, // 音乐是否加载完成
-      musicVolume: 0, // 音乐音量;
+      musicVolume: null, // 音乐音量，null 表示未设置，首次访问回退默认音量
       musicOpenState: false, // 音乐面板开启状态
       backgroundShow: false, // 壁纸展示状态
       boxOpenState: false, // 盒子开启状态
@@ -48,7 +49,7 @@ export const mainStore = defineStore("main", {
     // 更改当前页面宽度
     setInnerWidth(value) {
       this.innerWidth = value;
-      if (value >= 720) {
+      if (value >= 721) {
         this.mobileOpenState = false;
         this.mobileFuncState = false;
       }
@@ -78,16 +79,7 @@ export const mainStore = defineStore("main", {
   persist: {
     key: "data",
     storage: window.localStorage,
-    paths: [
-      "coverType",
-      "musicVolume",
-      "siteStartShow",
-      "musicClick",
-      "playerLrcShow",
-      "footerBlur",
-      "playerAutoplay",
-      "playerLoop",
-      "playerOrder",
-    ],
+    // 只恢复用户偏好；imgLoadStatus、backgroundShow、面板与播放状态一律不持久化
+    pick: PERSIST_PICK,
   },
 });

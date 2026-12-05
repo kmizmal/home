@@ -2,10 +2,10 @@
   <!-- 加载 -->
   <Loading />
   <!-- 壁纸 -->
-  <Background @loadComplete="loadComplete" />
+  <Background />
   <!-- 主界面 -->
   <Transition name="fade" mode="out-in">
-    <main id="main" v-if="store.imgLoadStatus">
+    <main id="main">
       <div class="container" v-show="!store.backgroundShow">
         <section class="all" v-show="!store.setOpenState">
           <MainLeft />
@@ -29,7 +29,16 @@
       <Transition name="fade" mode="out-in">
         <Footer class="f-ter" v-show="!store.backgroundShow && !store.setOpenState" />
       </Transition>
-      <SakanaWidget v-show="!store.backgroundShow" />
+      <SakanaWidget v-show="!store.backgroundShow && !store.setOpenState" />
+      <!-- 壁纸模式的可见退出入口（中键之外的触屏 / 键盘路径） -->
+      <button
+        v-if="store.backgroundShow"
+        class="exit-wallpaper"
+        type="button"
+        @click="store.backgroundShow = false"
+      >
+        退出壁纸模式
+      </button>
     </main>
   </Transition>
 </template>
@@ -57,7 +66,11 @@ const getWidth = () => {
   store.setInnerWidth(window.innerWidth);
 };
 
-// 加载完成事件
+// 壁纸兜底：即使壁纸永远没加载完，也不能把界面留在加载层
+const IMAGE_FAILSAFE_MS = 8000;
+let failsafeTimer = null;
+
+// 加载完成事件（壁纸动画结束或兜底超时后都会走到这里）
 const loadComplete = () => {
   nextTick(() => {
     // 欢迎提示
@@ -78,7 +91,34 @@ watch(
   },
 );
 
+let welcomeShown = false;
+
+// 首次进入正文时再提示欢迎与默哀，且只提示一次
+const onImageStatusChange = (loaded) => {
+  if (!loaded || welcomeShown) return;
+  welcomeShown = true;
+  clearTimeout(failsafeTimer);
+  failsafeTimer = null;
+  loadComplete();
+};
+
+watch(
+  () => store.imgLoadStatus,
+  (loaded) => {
+    onImageStatusChange(loaded);
+  },
+);
+
 onMounted(() => {
+  // 壁纸兜底计时器：装饰图失败不应拖住整个首页
+  failsafeTimer = setTimeout(() => {
+    if (!store.imgLoadStatus) {
+      console.warn("壁纸加载超时，先展示主界面");
+      store.setImgLoadStatus(true);
+    }
+  }, IMAGE_FAILSAFE_MS);
+  onImageStatusChange(store.imgLoadStatus);
+
   // 自定义鼠标
   cursorInit();
 
@@ -125,6 +165,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener("resize", getWidth);
+  clearTimeout(failsafeTimer);
+  failsafeTimer = null;
 });
 </script>
 
@@ -140,6 +182,29 @@ onBeforeUnmount(() => {
   transition: transform 0.3s;
   animation: fade-blur-main-in 0.65s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
   animation-delay: 0.5s;
+  .exit-wallpaper {
+    position: fixed;
+    right: 50%;
+    bottom: 24px;
+    transform: translateX(50%);
+    z-index: 10;
+    padding: 10px 18px;
+    color: #efefef;
+    font-size: 14px;
+    background: #00000060;
+    border: 1px solid #ffffff50;
+    border-radius: 8px;
+    cursor: pointer;
+
+    &:hover {
+      background: #00000080;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #efefef;
+      outline-offset: 2px;
+    }
+  }
   .container {
     width: 100%;
     height: 100vh;

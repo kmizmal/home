@@ -1,13 +1,12 @@
 <template>
   <div :class="store.backgroundShow ? 'cover show' : 'cover'">
     <img
-      v-show="store.imgLoadStatus"
+      v-show="bgUrl && store.imgLoadStatus"
       :src="bgUrl"
       class="bg"
-      alt="cover"
+      alt=""
       @load="imgLoadComplete"
-      @error.once="imgLoadError"
-      @animationend="imgAnimationEnd"
+      @error="imgLoadError"
     />
     <div :class="store.backgroundShow ? 'gray hidden' : 'gray'" />
     <Transition name="fade" mode="out-in">
@@ -16,6 +15,7 @@
         class="down"
         :href="bgUrl"
         target="_blank"
+        rel="noopener noreferrer"
       >
         下载壁纸
       </a>
@@ -25,83 +25,89 @@
 
 <script setup>
 import { mainStore } from "@/store";
-import { Error } from "@icon-park/vue-next";
 import backgroundlinks from "@/assets/backgroundlinks.json";
+import { resolveWallpaper, FALLBACK_WALLPAPER, WALLPAPER_TIMEOUT_MS } from "@/utils/wallpaper.js";
 
 const store = mainStore();
-const bgUrl = ref(null);
-const imgTimeout = ref(null);
+const bgUrl = ref("");
 const emit = defineEmits(["loadComplete"]);
 
-// 更换壁纸链接
-const changeBg = (type) => {
-  if (type == 0) {
-    const bgRandom = Math.floor(Math.random() * 20 + 1);
-    bgUrl.value = `/images/background${bgRandom}.jpg`;
-  } else if (type == 1) {
-    bgUrl.value = "https://api.dujin.org/bing/1920.php";
-  } else if (type == 2) {
-    bgUrl.value = "https://api.vvhan.com/api/wallpaper/views";
-  } else if (type == 3) {
-    bgUrl.value = "https://api.vvhan.com/api/wallpaper/acg";
-  } else if (type == 4) {
-    // 从backgroundlinks.json中随机选择一张图片
-    if (backgroundlinks.length > 0) {
-      const randomIndex = Math.floor(Math.random() * backgroundlinks.length);
-      bgUrl.value = backgroundlinks[randomIndex].link;
-    } else {
-      // 如果json为空，回退到type 0
-      console.warn("backgroundlinks.json is empty, falling back to type 0");
-      changeBg(0);
-    }
+let requestToken = 0;
+let watchdogTimer = null;
+let loadTimer = null;
+let failedOver = false;
+
+const clearTimers = () => {
+  clearTimeout(watchdogTimer);
+  clearTimeout(loadTimer);
+  watchdogTimer = null;
+  loadTimer = null;
+};
+
+const markLoaded = () => {
+  store.setImgLoadStatus(true);
+  emit("loadComplete");
+};
+
+// 兜底到本地壁纸；本地壁纸仍失败则直接放行界面，绝不让装饰图卡住首页
+const fallbackToLocal = (token) => {
+  if (token !== requestToken) return;
+  clearTimers();
+  if (failedOver) {
+    console.warn("本地兜底壁纸仍不可用，直接展示主界面");
+    markLoaded();
+    return;
   }
+  failedOver = true;
+  bgUrl.value = FALLBACK_WALLPAPER;
+  watchdogTimer = setTimeout(() => fallbackToLocal(token), WALLPAPER_TIMEOUT_MS);
+};
+
+// 加载壁纸（远程源带超时兜底，只切换一次远程/本地，不无限重试）
+const loadWallpaper = (type) => {
+  requestToken += 1;
+  const token = requestToken;
+  failedOver = false;
+  clearTimers();
+  store.setImgLoadStatus(false);
+  const { url } = resolveWallpaper(type, backgroundlinks);
+  bgUrl.value = url;
+  watchdogTimer = setTimeout(() => {
+    console.warn("壁纸加载超时，使用本地兜底壁纸", url);
+    fallbackToLocal(token);
+  }, WALLPAPER_TIMEOUT_MS);
 };
 
 // 图片加载完成
 const imgLoadComplete = () => {
-  imgTimeout.value = setTimeout(
-    () => {
-      store.setImgLoadStatus(true);
-    },
-    Math.floor(Math.random() * (600 - 300 + 1)) + 300,
-  );
-};
-
-// 图片动画完成
-const imgAnimationEnd = () => {
-  console.log("壁纸加载且动画完成");
-  // 加载完成事件
-  emit("loadComplete");
+  clearTimeout(watchdogTimer);
+  watchdogTimer = null;
+  clearTimeout(loadTimer);
+  loadTimer = setTimeout(() => markLoaded(), 300);
 };
 
 // 图片显示失败
 const imgLoadError = () => {
-  console.error("壁纸加载失败：", bgUrl.value);
-  ElMessage({
-    message: "壁纸加载失败，切换远程图床",
-    icon: h(Error, {
-      theme: "filled",
-      fill: "#efefef",
-    }),
-  });
-  bgUrl.value = `https://img.zmal.top/hutao.1sf6qndkcp.webp`;
+  console.warn("壁纸加载失败：", bgUrl.value);
+  fallbackToLocal(requestToken);
 };
 
 // 监听壁纸切换
 watch(
   () => store.coverType,
   (value) => {
-    changeBg(value);
+    loadWallpaper(value);
   },
 );
 
 onMounted(() => {
   // 加载壁纸
-  changeBg(store.coverType);
+  loadWallpaper(store.coverType);
 });
 
 onBeforeUnmount(() => {
-  clearTimeout(imgTimeout.value);
+  requestToken += 1;
+  clearTimers();
 });
 </script>
 

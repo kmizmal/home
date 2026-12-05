@@ -18,11 +18,13 @@
     @timeupdate="onTimeUp"
     @error="loadMusicError"
   />
+  <p v-else class="player-status">{{ statusText }}</p>
 </template>
 
 <script setup>
 import { MusicOne, PlayWrong } from "@icon-park/vue-next";
 import { getPlayerList } from "@/api";
+import { playerErrorMessage } from "@/api/playerSource.js";
 import { mainStore } from "@/store";
 import APlayer from "@worstone/vue-aplayer";
 
@@ -36,6 +38,23 @@ const playList = ref([]);
 
 // 歌曲播放项
 const playIndex = ref(0);
+
+// 歌单状态：loading | ready | empty | error
+const listState = ref("loading");
+// 状态文案，供加载失败/空歌单时展示
+const statusText = ref("歌单加载中");
+
+let abortController = null;
+let disposed = false;
+
+const setListState = (state, text = "") => {
+  listState.value = state;
+  statusText.value = text;
+  store.musicIsOk = state === "ready";
+};
+
+// 只有真实播放器实例存在且歌单可用时，控件才生效
+const isReady = () => listState.value === "ready" && Boolean(player.value) && playList.value.length > 0;
 
 // 配置项
 const props = defineProps({
@@ -84,42 +103,56 @@ const listHeight = computed(() => {
 });
 
 // 初始化播放器
+const loadList = async () => {
+  disposed = false;
+  abortController?.abort();
+  abortController = new AbortController();
+  setListState("loading", "歌单加载中");
+  try {
+    const songs = await getPlayerList(props.songServer, props.songType, props.songId, {
+      signal: abortController.signal,
+    });
+    if (disposed) return;
+    playList.value = songs;
+    playIndex.value = 0;
+    setListState("ready");
+    console.log("音乐加载完成", songs.length);
+  } catch (error) {
+    if (disposed || error?.name === "AbortError") return;
+    console.error(error);
+    const message = playerErrorMessage(error);
+    setListState("error", message);
+    ElMessage({
+      message,
+      grouping: true,
+      icon: h(PlayWrong, {
+        theme: "filled",
+        fill: "#efefef",
+      }),
+    });
+  }
+};
+
 onMounted(() => {
-  nextTick(() => {
-    try {
-      getPlayerList(props.songServer, props.songType, props.songId).then((res) => {
-        console.log(res);
-        // 更改播放器加载状态
-        store.musicIsOk = true;
-        // 生成歌单
-        playList.value = res;
-        console.log("音乐加载完成");
-        console.log(playList.value);
-        console.log(playIndex.value, playList.value.length, props.volume);
-      });
-    } catch (err) {
-      console.error(err);
-      store.musicIsOk = false;
-      ElMessage({
-        message: "播放器加载失败",
-        grouping: true,
-        icon: h(PlayWrong, {
-          theme: "filled",
-          fill: "#efefef",
-        }),
-      });
-    }
-  });
+  nextTick(loadList);
+});
+
+onBeforeUnmount(() => {
+  disposed = true;
+  abortController?.abort();
+  store.musicIsOk = false;
 });
 
 // 播放
 const onPlay = () => {
-  console.log("播放");
+  if (!isReady()) return;
   playIndex.value = player.value.aplayer.index;
   // 播放状态
   store.setPlayerState(player.value.audioRef.paused);
   // 储存播放器信息
-  store.setPlayerData(playList.value[playIndex.value].name, playList.value[playIndex.value].artist);
+  const current = playList.value[playIndex.value];
+  if (!current) return;
+  store.setPlayerData(current.name, current.artist);
   ElMessage({
     message: store.getPlayerData.name + " - " + store.getPlayerData.artist,
     grouping: true,
@@ -132,13 +165,15 @@ const onPlay = () => {
 
 // 暂停
 const onPause = () => {
+  if (!isReady()) return;
   store.setPlayerState(player.value.audioRef.paused);
 };
 
 // 音频时间更新事件
 const onTimeUp = () => {
-  let lyrics = player.value.aplayer.lyrics[playIndex.value];
-  let lyricIndex = player.value.aplayer.lyricIndex;
+  if (!isReady()) return;
+  let lyrics = player.value?.aplayer?.lyrics?.[playIndex.value];
+  let lyricIndex = player.value?.aplayer?.lyricIndex;
   if (!lyrics || !lyrics[lyricIndex]) {
     return;
   }
@@ -153,35 +188,37 @@ const onTimeUp = () => {
 
 // 切换播放暂停事件
 const playToggle = () => {
+  if (!isReady()) return;
   player.value.toggle();
 };
 
 // 切换音量事件
 const changeVolume = (value) => {
+  if (!isReady()) return;
   player.value.setVolume(value, false);
 };
 
 // 切换上下曲
 const changeSong = (type) => {
+  if (!isReady()) return;
   type === 0 ? player.value.skipBack() : player.value.skipForward();
   nextTick(() => {
-    player.value.play();
+    if (isReady()) player.value.play();
   });
 };
 
 // 切换歌曲列表状态
 const toggleList = () => {
+  if (!isReady()) return;
   player.value.toggleList();
 };
 
 // 加载音频错误
 const loadMusicError = () => {
-  let notice = "";
-  if (playList.value.length > 1) {
-    notice = "播放歌曲出现错误，播放器将在 2s 后进行下一首";
-  } else {
-    notice = "播放歌曲出现错误";
-  }
+  const current = playList.value[playIndex.value];
+  const name = current?.name || "当前歌曲";
+  const notice =
+    playList.value.length > 1 ? "播放出错，可手动切换下一首" : "播放歌曲出现错误";
   ElMessage({
     message: notice,
     grouping: true,
@@ -191,16 +228,22 @@ const loadMusicError = () => {
       duration: 2000,
     }),
   });
-  console.error(
-    "播放歌曲: " + player.value.aplayer.audio[player.value.aplayer.index].name + " 出现错误",
-  );
+  console.error("播放歌曲: " + name + " 出现错误");
 };
 
 // 暴露子组件方法
-defineExpose({ playToggle, changeVolume, changeSong, toggleList });
+defineExpose({ playToggle, changeVolume, changeSong, toggleList, isReady, listState, statusText });
 </script>
 
 <style lang="scss" scoped>
+.player-status {
+  margin: 0;
+  padding: 24px 0;
+  font-size: 14px;
+  color: #efefef;
+  text-align: center;
+}
+
 .aplayer {
   width: 80%;
   border-radius: 6px;

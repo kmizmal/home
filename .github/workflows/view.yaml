@@ -8,24 +8,45 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       # 1. 检出代码
       - name: Checkout
         uses: actions/checkout@v4
 
-      # 2. 构建项
-      - name: Install and Build
+      # 2. 安装 pnpm（与本地锁文件一致，避免 npm 安装出不同依赖树）
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # 3. 安装依赖并跑回归测试
+      - name: Install and Test
         run: |
-          npm install
-          npm run build
+          pnpm install --frozen-lockfile
+          pnpm test
         env:
           VITE_WEATHER_KEY: ${{ secrets.VITE_WEATHER_KEY }}
 
-      # 3. 一键部署到 gh-pages
+      # 4. 构建
+      - name: Build
+        run: pnpm build
+        env:
+          VITE_WEATHER_KEY: ${{ secrets.VITE_WEATHER_KEY }}
+
+      # 5. 一键部署到 gh-pages
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./dist
+          cname: home.zmal.top
           keep_files: true
