@@ -50,7 +50,17 @@
 import { Icon } from "@vicons/utils";
 // 可前往 https://www.xicons.org 自行挑选并在此处引入
 import { ref, computed, onMounted } from "vue";
-import { Link, Blog, Compass, Book, Cloud, LaptopCode, ClipboardList, Cubes,AddressCardRegular } from "@vicons/fa";
+import {
+  Link,
+  Blog,
+  Compass,
+  Book,
+  Cloud,
+  Toolbox,
+  LaptopCode,
+  ClipboardList,
+  AddressCardRegular,
+} from "@vicons/fa";
 import { mainStore } from "@/store";
 import { Swiper, SwiperSlide } from "swiper/vue";
 import { Pagination, Mousewheel } from "swiper/modules";
@@ -76,9 +86,9 @@ const siteIcon = {
   Compass,
   Cloud,
   ClipboardList,
-  Cubes,
   LaptopCode,
-  AddressCardRegular
+  AddressCardRegular,
+  Toolbox,
 };
 
 // 链接跳转：普通链接交给 <a> 原生行为（新标签页 + 键盘可达），友链改为按钮语义

@@ -17,21 +17,21 @@
   {
     "icon": "ClipboardList",
     "name": "ASF",
-    "link": "https://asf.zmal.top/bots"
-  },
-  {
-    "icon": "Cubes",
-    "name": "AdguardHome",
-    "link": "https://s.zmal.top/ESyMak"
-  },
-  {
-    "icon": "AddressCardRegular",
-    "name": "Vaultwarden",
-    "link": "https://vault.zmal.top/"
+    "link": "https://encrypt.zmal.top/"
   },
   {
     "icon": "Cloud",
     "name": "短链生成",
     "link": "https://s.zmal.top/"
+  },
+  {
+    "icon": "Toolbox",
+    "name": "Web工具箱",
+    "link": "https://tool.zmal.top/"
+  },
+  {
+    "icon": "AddressCardRegular",
+    "name": "Vaultwarden",
+    "link": "https://vault.zmal.top/"
   }
 ]
