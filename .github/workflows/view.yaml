@@ -16,16 +16,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # 2. 安装 pnpm（与本地锁文件一致，避免 npm 安装出不同依赖树）
+      # 2. 使用项目声明的 pnpm 和 Node 版本
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 10
 
       - name: Setup Node
         uses: actions/setup-node@v6
         with:
-          node-version: 26
+          node-version-file: .node-version
           cache: pnpm
 
       # 3. 安装依赖并跑回归测试
