@@ -4,43 +4,51 @@
   <!-- 壁纸 -->
   <Background />
   <!-- 主界面 -->
-  <Transition name="fade" mode="out-in">
-    <main id="main">
-      <div class="container" v-show="!store.backgroundShow">
-        <section class="all" v-show="!store.setOpenState">
+  <div class="home-layout">
+    <main id="main" ref="main" :class="{ 'with-menu': !store.backgroundShow && !store.setOpenState }">
+      <div class="container" v-show="!store.backgroundShow && !store.setOpenState">
+        <section class="all">
           <MainLeft />
           <MainRight v-show="!store.boxOpenState" />
           <Box v-show="store.boxOpenState" />
         </section>
-        <section class="more" v-show="store.setOpenState" @click="store.setOpenState = false">
-          <MoreSet />
-        </section>
       </div>
-      <!-- 移动端菜单按钮 -->
-      <Icon
-        class="menu"
-        size="24"
-        v-show="!store.backgroundShow"
-        @click="store.mobileOpenState = !store.mobileOpenState"
-      >
-        <component :is="store.mobileOpenState ? CloseSmall : HamburgerButton" />
-      </Icon>
-      <!-- 页脚 -->
-      <Transition name="fade" mode="out-in">
-        <Footer class="f-ter" v-show="!store.backgroundShow && !store.setOpenState" />
-      </Transition>
-      <SakanaWidget v-show="!store.backgroundShow && !store.setOpenState" />
-      <!-- 壁纸模式的可见退出入口（中键之外的触屏 / 键盘路径） -->
       <button
-        v-if="store.backgroundShow"
-        class="exit-wallpaper"
+        v-show="!store.backgroundShow && !store.setOpenState"
+        class="menu"
         type="button"
-        @click="store.backgroundShow = false"
+        :aria-label="store.mobileOpenState ? '关闭菜单' : '打开菜单'"
+        :aria-expanded="store.mobileOpenState"
+        @click="toggleMobileMenu"
       >
-        退出壁纸模式
+        <Icon size="24" aria-hidden="true">
+          <component :is="store.mobileOpenState ? CloseSmall : HamburgerButton" />
+        </Icon>
       </button>
+      <SakanaWidget v-show="!store.backgroundShow && !store.setOpenState" />
+      <section
+        class="more"
+        v-show="!store.backgroundShow && store.setOpenState"
+        @click="store.setOpenState = false"
+      >
+        <div class="settings-content">
+          <MoreSet />
+        </div>
+      </section>
     </main>
-  </Transition>
+    <Transition name="fade" mode="out-in">
+      <Footer v-show="!store.backgroundShow && !store.setOpenState" />
+    </Transition>
+    <!-- 壁纸模式的可见退出入口（中键之外的触屏 / 键盘路径） -->
+    <button
+      v-if="store.backgroundShow"
+      class="exit-wallpaper"
+      type="button"
+      @click="store.backgroundShow = false"
+    >
+      退出壁纸模式
+    </button>
+  </div>
 </template>
 
 <script setup>
@@ -60,6 +68,13 @@ import cursorInit from "@/utils/cursor.js";
 import config from "@/../package.json";
 
 const store = mainStore();
+const main = ref(null);
+
+// 两个面板共享滚动区，切换时不沿用上一页的滚动位置。
+const toggleMobileMenu = () => {
+  store.mobileOpenState = !store.mobileOpenState;
+  main.value.scrollTop = 0;
+};
 
 // 页面宽度
 const getWidth = () => {
@@ -171,21 +186,21 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss" scoped>
-#main {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  overflow-x: hidden;
-  transform: scale(1.2);
-  transition: transform 0.3s;
-  animation: fade-blur-main-in 0.65s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
-  animation-delay: 0.5s;
+.home-layout {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  // 通常只滚动正文；页脚极长时整个布局也可滚动，给正文留出可操作空间。
+  grid-template-rows: minmax(16rem, 1fr) auto;
+  height: 100vh;
+  height: 100dvh;
+  overflow: auto;
+
   .exit-wallpaper {
     position: fixed;
     right: 50%;
-    bottom: 24px;
+    // 下载按钮距底 30px、高 40px，悬停放大 5% 后仍留出间距。
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
     transform: translateX(50%);
     z-index: 10;
     padding: 10px 18px;
@@ -205,112 +220,108 @@ onBeforeUnmount(() => {
       outline-offset: 2px;
     }
   }
+}
+
+#main {
+  position: relative;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  // 空间足够时居中；短屏时正文与挂件一起滚动，不挤占可读区域。
+  grid-template-rows: 1fr max-content 1fr;
+  overflow-x: hidden;
+  overflow-y: auto;
+  animation: fade-blur-main-in 0.65s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.5s backwards;
+
+  .more {
+    position: absolute;
+    inset: 0;
+    overflow: auto;
+    background-color: #00000080;
+    backdrop-filter: blur(20px);
+    z-index: 2;
+    animation: fade 0.5s;
+
+    .settings-content {
+      position: relative;
+      height: 100%;
+      min-height: 721px;
+    }
+  }
+
   .container {
+    grid-row: 2;
     width: 100%;
-    height: 100vh;
     margin: 0 auto;
     padding: 0 0.5vw;
+
     .all {
-      width: 100%;
-      height: 100%;
-      padding: 0 0.75rem;
       display: flex;
-      flex-direction: row;
       justify-content: center;
       align-items: center;
+      padding: 1rem 0.75rem 1.75rem;
     }
-    .more {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background-color: #00000080;
-      backdrop-filter: blur(20px);
-      z-index: 2;
-      animation: fade 0.5s;
-    }
+
     @media (max-width: 1200px) {
       padding: 0 2vw;
     }
+
+    @media (max-width: 720px) {
+      :deep(.right > .logo) {
+        position: static;
+        width: 100%;
+        margin-bottom: 1rem;
+      }
+    }
   }
+
+  @media (max-width: 720px) {
+    // 菜单以外层布局为定位基准，正文滚动时始终有单独的操作区。
+    &.with-menu {
+      position: static;
+      animation: none;
+      margin-bottom: 48px;
+    }
+  }
+
   .menu {
     position: absolute;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    top: 84%;
+    grid-row: 1 / 2;
+    bottom: 6px;
     left: calc(50% - 28px);
+    display: grid;
+    place-items: center;
     width: 56px;
-    height: 34px;
-    background: rgb(0 0 0 / 20%);
+    height: 36px;
+    border: 1px solid rgb(255 255 255 / 20%);
+    background: rgb(0 0 0 / 30%);
     backdrop-filter: blur(10px);
     border-radius: 6px;
     transition: transform 0.3s;
-    animation: fade 0.5s;
+
     &:active {
       transform: scale(0.95);
     }
-    .i-icon {
-      transform: translateY(2px);
+
+    &:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 3px;
     }
+
     @media (min-width: 721px) {
       display: none;
     }
   }
-  @media (max-height: 720px) {
-    overflow-y: auto;
-    overflow-x: hidden;
-    .container {
-      height: 721px;
-      .more {
-        height: 721px;
-        width: calc(100% + 6px);
-      }
-      @media (min-width: 391px) {
-        // w 1201px ~ max
-        padding-left: 0.7vw;
-        padding-right: 0.25vw;
-        @media (max-width: 1200px) { // w 1101px ~ 1280px
-          padding-left: 2.3vw;
-          padding-right: 1.75vw;
-        }
-        @media (max-width: 1100px) { // w 993px ~ 1100px
-          padding-left: 2vw;
-          padding-right: calc(2vw - 6px);
-        }
-        @media (max-width: 992px) { // w 901px ~ 992px
-          padding-left: 2.3vw;
-          padding-right: 1.7vw;
-        }
-        @media (max-width: 900px) { // w 391px ~ 900px
-          padding-left: 2vw;
-          padding-right: calc(2vw - 6px);
-        }
-      }
-    }
-    .menu {
-      top: 605.64px; // 721px * 0.84
-      left: 170.5px; // 391 * 0.5 - 25px
-      @media (min-width: 391px) {
-        left: calc(50% - 25px);
-      }
-    }
-    .f-ter {
-      top: 675px; // 721px - 46px
-      @media (min-width: 391px) {
-        padding-left: 6px;
-      }
-    }
-  }
-  @media (max-width: 390px) {
-    overflow-x: hidden;
-    .container {
-      width: 100%;
-    }
-    @media (min-height: 721px) {
-      overflow-y: hidden;
-    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-layout,
+  .exit-wallpaper,
+  #main,
+  #main .menu,
+  #main .more {
+    animation: none;
+    transition: none;
   }
 }
 </style>

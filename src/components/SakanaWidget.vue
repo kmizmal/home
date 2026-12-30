@@ -50,26 +50,23 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .sakana-widget {
-  position: fixed;
-  right: clamp(12px, 2vw, 32px);
-  bottom: calc(46px + 12px);
-  width: min(260px, 34vw);
-  z-index: 5;
+  grid-area: 3 / 1;
+  place-self: end;
+  width: clamp(150px, min(18vh, 34vw), 240px);
+  aspect-ratio: 1;
+  --widget-gap: 12px;
+  margin: 0 clamp(var(--widget-gap), 2vw, 32px) var(--widget-gap) 0;
+  /* 允许挂件在留白内摆动，但不让变换扩大正文的滚动范围。 */
+  overflow: clip;
+  overflow-clip-margin: var(--widget-gap);
+  isolation: isolate;
 }
 
-@media (max-width: 720px) {
-  .sakana-widget {
-    width: 180px;
-    right: 16px;
-    bottom: calc(46px + 16px);
-  }
-}
-
-@media (max-width: 480px) {
-  .sakana-widget {
-    width: 150px;
-    right: 12px;
-    bottom: calc(46px + 16px);
+@media (prefers-reduced-motion: reduce) {
+  .sakana-widget,
+  .sakana-widget :deep(*) {
+    transition: none;
+    animation: none;
   }
 }
 </style>

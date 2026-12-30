@@ -126,13 +126,15 @@ const changeMusicIndex = (type) => {
   playerRef.value.changeSong(type);
 };
 
-// 空格键：跳过输入类控件与长按重复，卸载时移除监听
+// 空格键不接管交互控件及其子元素的默认行为
 const onKeydown = (event) => {
-  if (event.code !== "Space" || event.repeat) return;
+  if (event.code !== "Space" || event.repeat || event.defaultPrevented) return;
   if (!playerReady()) return;
   const target = event.target;
-  const tagName = target?.tagName?.toLowerCase?.() ?? "";
-  if (target?.isContentEditable || ["input", "textarea", "select", "button"].includes(tagName)) {
+  if (
+    target?.isContentEditable ||
+    target?.closest?.('a[href], button, input, textarea, select, summary, [role="button"], [role="link"], [role="slider"]')
+  ) {
     return;
   }
   event.preventDefault();
